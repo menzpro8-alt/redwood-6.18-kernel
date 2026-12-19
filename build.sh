@@ -15,9 +15,9 @@ export JOBS=${JOBS:-$(nproc)}
 BUILD_NUMBER=${BUILD_NUMBER:-1}
 BUILD_USER=${BUILD_USER:-build-user}
 BUILD_HOST=${BUILD_HOST:-build-host}
-MODULES_REPO=${MODULES_REPO:-https://github.com/suvojeet-sengupta/redwood-6.18-modules}
+MODULES_REPO=${MODULES_REPO:-https://github.com/menzpro8-alt/redwood-6.18-modules}
 MODULES_REF=${MODULES_REF:-main}
-DT_REPO=${DT_REPO:-https://github.com/suvojeet-sengupta/redwood-6.18-devicetrees}
+DT_REPO=${DT_REPO:-https://github.com/menzpro8-alt/redwood-6.18-devicetrees}
 DT_REF=${DT_REF:-main}
 
 CLANG_VER=clang-r596125
@@ -171,6 +171,15 @@ link_kernel() {
 	ln -sfn "$KERNEL" "$l"
 }
 
+link_modules() {
+	local src="$(dirname "$KERNEL")/redwood-6.18-modules"
+	local l=$WORK/redwood-6.18-modules
+	[ -d "$src/.git" ] || return 0
+	[ "$(readlink -f "$l")" = "$(readlink -f "$src")" ] && return 0
+	[ -e "$l" ] && [ ! -L "$l" ] && die "$l exists and is not this modules tree"
+	ln -sfn "$src" "$l"
+}
+
 get_repo() {
 	local dir=$1 url=$2 ref=$3
 	if [ -d "$dir/.git" ]; then
@@ -185,6 +194,7 @@ step_modules() {
 	need_tools
 	need_kernel
 	link_kernel
+	link_modules
 	log "Vendor module sources"
 	get_repo "$MODSRC" "$MODULES_REPO" "$MODULES_REF"
 	local b=$MODSRC/bringup s
@@ -298,6 +308,12 @@ step_zip() {
 	sha256sum "$zipfile"
 }
 
+step_upload() {
+	local uploader="$(dirname "$KERNEL")/upload-gofile.sh"
+	[ -x "$uploader" ] || die "upload script not found: $uploader"
+	DIST_DIR="$DIST" "$uploader"
+}
+
 step_clean() {
 	log "Removing build output in $WORK (toolchain and sources stay)"
 	rm -rf "$OUT" "$WORK/vb" "$WORK/out-dt" "$WORK/zip" "$WORK/stage" "$DIST" "$LOGS"
@@ -307,8 +323,8 @@ steps=("$@")
 ((${#steps[@]})) || steps=(tools kernel modules dtbo zip)
 for s in "${steps[@]}"; do
 	case $s in
-	tools | kernel | modules | dtbo | zip | clean) ;;
-	*) die "unknown step '$s' (tools, kernel, modules, dtbo, zip, clean)" ;;
+	tools | kernel | modules | dtbo | zip | upload | clean) ;;
+	*) die "unknown step '$s' (tools, kernel, modules, dtbo, zip, upload, clean)" ;;
 	esac
 done
 mkdir -p "$WORK" "$LOGS"

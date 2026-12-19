@@ -355,6 +355,13 @@ void geni_spi_se_dump_dbg_regs(struct geni_se *se, void __iomem *base,
 	u32 dma_general_cfg = 0;
 	u32 dma_debug_reg0 = 0;
 
+	if (se && se->dev && pm_runtime_status_suspended(se->dev)) {
+		SPI_LOG_ERR(ipc, true, se->dev,
+			    "%s: skip reg dump while runtime suspended\n",
+			    __func__);
+		return;
+	}
+
 	m_cmd0 = geni_read_reg(base, SE_GENI_M_CMD0);
 	m_irq_status = geni_read_reg(base, SE_GENI_M_IRQ_STATUS);
 	s_cmd0 = geni_read_reg(base, SE_GENI_S_CMD0);
@@ -2587,6 +2594,13 @@ static void handle_fifo_timeout(struct spi_controller *spi, struct spi_transfer 
 	int rx_wc, i;
 
 	geni_spi_se_dump_dbg_regs(&mas->spi_rsc, mas->base, mas->ipc);
+
+	if (pm_runtime_status_suspended(mas->dev)) {
+		SPI_LOG_ERR(mas->ipc, true, mas->dev,
+			    "%s: skip HW recovery while runtime suspended\n",
+			    __func__);
+		goto dma_unprep;
+	}
 
 	if (mas->cur_xfer_mode == GENI_SE_FIFO)
 		geni_write_reg(0, mas->base, SE_GENI_TX_WATERMARK_REG);
