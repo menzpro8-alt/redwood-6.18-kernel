@@ -52,24 +52,4 @@ flash_boot;
 ui_print "- Writing dtbo";
 flash_generic dtbo;
 
-if [ -e "/dev/block/bootdevice/by-name/vendor_boot$SLOT" ]; then
-  ui_print "- Updating modules in vendor_boot ramdisk";
-  BLOCK=vendor_boot;
-  reset_ak;
-  dump_boot;
-  for moddir in $RAMDISK/lib/modules $VENDORRD/*/lib/modules; do
-    if [ -d "$moddir" ]; then
-      for f in $AKHOME/modules618/*.ko; do
-        b=$(basename "$f");
-        if [ -f "$moddir/$b" ]; then
-          cp -f "$f" "$moddir/$b";
-          chmod 644 "$moddir/$b";
-        fi;
-      done;
-    fi;
-  done;
-  repack_ramdisk;
-  flash_boot;
-fi;
-
 ui_print " " "Done. Root (KernelSU/Magisk) in this boot is kept.";
