@@ -227,17 +227,6 @@ int write_property_id(struct battery_chg_dev *bcdev,
 	if (!prop_in_fw(bcdev, pst, prop_id))
 		return -ENODATA;
 
-	if (READ_ONCE(bcdev->bypass_chg_en)) {
-		if (pst == &bcdev->psy_list[PSY_TYPE_BATTERY] &&
-		    prop_id == BATT_CONSTANT_CURRENT && val > 0) {
-			bcdev->saved_fcc_ua = val;
-			val = 0;
-		} else if (pst == &bcdev->psy_list[PSY_TYPE_XM] &&
-			   prop_id == XM_PROP_NIGHT_CHARGING && val == 0) {
-			val = 1;
-		}
-	}
-
 	req_msg.property_id = prop_id;
 	req_msg.battery_id = 0;
 	req_msg.value = val;
@@ -1775,13 +1764,6 @@ static void battery_chg_subsys_up_work(struct work_struct *work)
 				XM_PROP_AUTHENTIC, 1);
 		if (rc < 0)
 			pr_err("Failed to set battery authentic, rc=%d\n", rc);
-	}
-
-	if (READ_ONCE(bcdev->bypass_chg_en)) {
-		write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_XM],
-				  XM_PROP_NIGHT_CHARGING, 1);
-		write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_BATTERY],
-				  BATT_CONSTANT_CURRENT, 0);
 	}
 }
 

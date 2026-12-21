@@ -603,8 +603,6 @@ struct battery_chg_dev {
 	u32				connector_type;
 	u32				usb_prev_mode;
 	bool				restrict_chg_en;
-	bool				bypass_chg_en;
-	u32				saved_fcc_ua;
 	u8				chg_ctrl_start_thr;
 	u8				chg_ctrl_end_thr;
 	bool				chg_ctrl_en;

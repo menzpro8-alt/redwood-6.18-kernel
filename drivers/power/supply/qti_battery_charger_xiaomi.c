@@ -1998,52 +1998,18 @@ static ssize_t input_suspend_store(const struct class *c,
 {
 	struct battery_chg_dev *bcdev =
 		container_of(c, struct battery_chg_dev, battery_class);
-	struct psy_state *batt_pst = &bcdev->psy_list[PSY_TYPE_BATTERY];
 	int rc;
 	bool val;
 
 	if (kstrtobool(buf, &val))
 		return -EINVAL;
 
-	pr_info("qcom-battery: bypass charging %s (via input_suspend=%d)\n",
-		val ? "enabled" : "disabled", val);
+	pr_err("set charger input suspend %d\n", val);
 
-	if (val) {
-		if (!READ_ONCE(bcdev->bypass_chg_en)) {
-			u32 cur_fcc = batt_pst->prop[BATT_CONSTANT_CURRENT];
-
-			if (cur_fcc > 0)
-				bcdev->saved_fcc_ua = cur_fcc;
-			else if (!bcdev->saved_fcc_ua)
-				bcdev->saved_fcc_ua = bcdev->thermal_fcc_ua;
-		}
-		WRITE_ONCE(bcdev->bypass_chg_en, true);
-		/* Keep USB VBUS connected, stop battery charging */
-		(void)write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_XM],
-					XM_PROP_INPUT_SUSPEND, 0);
-		rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_XM],
-				       XM_PROP_NIGHT_CHARGING, 1);
-		if (rc < 0)
-			pr_warn("qcom-battery: night_charging=1 rc=%d\n", rc);
-		rc = write_property_id(bcdev, batt_pst,
-				       BATT_CONSTANT_CURRENT, 0);
-		if (rc < 0)
-			return rc;
-	} else {
-		u32 restore_fcc = bcdev->saved_fcc_ua ?
-			bcdev->saved_fcc_ua :
-			(bcdev->thermal_fcc_ua ? bcdev->thermal_fcc_ua : 3000000);
-
-		WRITE_ONCE(bcdev->bypass_chg_en, false);
-		(void)write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_XM],
-					XM_PROP_INPUT_SUSPEND, 0);
-		(void)write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_XM],
-					XM_PROP_NIGHT_CHARGING, 0);
-		rc = write_property_id(bcdev, batt_pst,
-				       BATT_CONSTANT_CURRENT, restore_fcc);
-		if (rc < 0)
-			return rc;
-	}
+	rc = write_property_id(bcdev, &bcdev->psy_list[PSY_TYPE_XM],
+			       XM_PROP_INPUT_SUSPEND, val);
+	if (rc < 0)
+		return rc;
 
 	return count;
 }
@@ -2053,9 +2019,15 @@ static ssize_t input_suspend_show(const struct class *c, const struct class_attr
 {
 	struct battery_chg_dev *bcdev =
 		container_of(c, struct battery_chg_dev, battery_class);
+	struct psy_state *pst = &bcdev->psy_list[PSY_TYPE_XM];
+	int rc;
+
+	rc = read_property_id(bcdev, pst, XM_PROP_INPUT_SUSPEND);
+	if (rc < 0)
+		return rc;
 
 	return sysfs_emit(buf, "%u\n",
-			  READ_ONCE(bcdev->bypass_chg_en) ? 1 : 0);
+			  pst->prop[XM_PROP_INPUT_SUSPEND]);
 }
 static CLASS_ATTR_RW(input_suspend);
 
