@@ -140,7 +140,7 @@ static int binder_set_stop_on_user_error(const char *val,
 module_param_call(stop_on_user_error, binder_set_stop_on_user_error,
 	param_get_int, &binder_stop_on_user_error, 0644);
 
-static __printf(2, 3) void binder_debug(int mask, const char *format, ...)
+static noinline __printf(2, 3) void __binder_debug(int mask, const char *format, ...)
 {
 	struct va_format vaf;
 	va_list args;
@@ -153,6 +153,12 @@ static __printf(2, 3) void binder_debug(int mask, const char *format, ...)
 		va_end(args);
 	}
 }
+
+#define binder_debug(mask, x...) \
+	do { \
+		if (unlikely(binder_debug_mask & (mask))) \
+			__binder_debug(mask, x); \
+	} while (0)
 
 #define binder_txn_error(x...) \
 	binder_debug(BINDER_DEBUG_FAILED_TRANSACTION, x)

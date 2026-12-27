@@ -22,8 +22,8 @@ WALT=${WALT:-0}
 ROOT=${ROOT:-0}
 BUILD_USER=${BUILD_USER:-build-user}
 BUILD_HOST=${BUILD_HOST:-build-host}
-MODULES_REPO=${MODULES_REPO:-https://github.com/xiaomi-sm7325-devs/redwood-7.3-modules}
-MODULES_REF=${MODULES_REF:-main}
+MODULES_REPO=${MODULES_REPO:-https://github.com/menzpro8-alt/redwood-6.18-modules}
+MODULES_REF=${MODULES_REF:-7.3}
 DT_REPO=${DT_REPO:-https://github.com/xiaomi-sm7325-devs/redwood-7.3-devicetrees}
 DT_REF=${DT_REF:-main}
 # Key the zip is signed with (<name>.pk8 and <name>.x509.pem). Recovery
@@ -190,6 +190,15 @@ link_kernel() {
 	ln -sfn "$KERNEL" "$l"
 }
 
+link_modules() {
+	local src="$(dirname "$KERNEL")/redwood-6.18-modules"
+	local l=$WORK/redwood-7.3-modules
+	[ -d "$src/.git" ] || return 0
+	[ "$(readlink -f "$l")" = "$(readlink -f "$src")" ] && return 0
+	[ -e "$l" ] && [ ! -L "$l" ] && die "$l exists and is not this modules tree"
+	ln -sfn "$src" "$l"
+}
+
 get_repo() {
 	local dir=$1 url=$2 ref=$3
 	if [ -d "$dir/.git" ]; then
@@ -204,6 +213,7 @@ step_modules() {
 	need_tools
 	need_kernel
 	link_kernel
+	link_modules
 	log "Vendor module sources"
 	get_repo "$MODSRC" "$MODULES_REPO" "$MODULES_REF"
 	local b=$MODSRC/bringup s
@@ -382,6 +392,12 @@ sign_zip() {
 	mv "$zipfile.signed" "$zipfile"
 }
 
+step_upload() {
+	local uploader="$(dirname "$KERNEL")/upload-gofile.sh"
+	[ -x "$uploader" ] || die "upload script not found: $uploader"
+	DIST_DIR="$DIST" "$uploader"
+}
+
 step_clean() {
 	log "Removing build output in $WORK (toolchain and sources stay)"
 	rm -rf "$OUT" "$WORK/vb" "$WORK/out-dt" "$WORK/zip" "$WORK/stage" "$DIST" "$LOGS"
@@ -391,8 +407,8 @@ steps=("$@")
 ((${#steps[@]})) || steps=(tools kernel modules dtbo zip)
 for s in "${steps[@]}"; do
 	case $s in
-	tools | kernel | modules | dtbo | zip | clean) ;;
-	*) die "unknown step '$s' (tools, kernel, modules, dtbo, zip, clean)" ;;
+	tools | kernel | modules | dtbo | zip | upload | clean) ;;
+	*) die "unknown step '$s' (tools, kernel, modules, dtbo, zip, upload, clean)" ;;
 	esac
 done
 mkdir -p "$WORK" "$LOGS"
