@@ -2,6 +2,7 @@
 /*
  * /proc/bootconfig - Extra boot configuration
  */
+#include <linux/cred.h>
 #include <linux/fs.h>
 #include <linux/init.h>
 #include <linux/printk.h>
@@ -9,8 +10,81 @@
 #include <linux/seq_file.h>
 #include <linux/bootconfig.h>
 #include <linux/slab.h>
+#include <linux/string.h>
+#include <linux/uidgid.h>
 
 static char *saved_boot_config;
+static char *sanitized_boot_config;
+
+struct bootcfg_replace {
+	const char *old_str;
+	const char *new_str;
+};
+
+static const struct bootcfg_replace bootcfg_replacements[] __initconst = {
+	{ "androidboot.verifiedbootstate = \"orange\"", "androidboot.verifiedbootstate = \"green\"" },
+	{ "androidboot.verifiedbootstate = \"yellow\"", "androidboot.verifiedbootstate = \"green\"" },
+	{ "androidboot.verifiedbootstate = \"red\"", "androidboot.verifiedbootstate = \"green\"" },
+	{ "androidboot.vbmeta.device_state = \"unlocked\"", "androidboot.vbmeta.device_state = \"locked\"" },
+	{ "androidboot.flash.locked = \"0\"", "androidboot.flash.locked = \"1\"" },
+	{ "androidboot.veritymode = \"disabled\"", "androidboot.veritymode = \"enforcing\"" },
+	{ "androidboot.veritymode = \"eio\"", "androidboot.veritymode = \"enforcing\"" },
+	{ "androidboot.veritymode = \"logging\"", "androidboot.veritymode = \"enforcing\"" },
+	{ "androidboot.verifiedbootstate=orange", "androidboot.verifiedbootstate=green" },
+	{ "androidboot.vbmeta.device_state=unlocked", "androidboot.vbmeta.device_state=locked" },
+	{ "androidboot.flash.locked=0", "androidboot.flash.locked=1" },
+	{ "androidboot.veritymode=disabled", "androidboot.veritymode=enforcing" },
+	{ "androidboot.veritymode=eio", "androidboot.veritymode=enforcing" },
+};
+
+static char * __init build_sanitized_bootcfg(const char *src)
+{
+	size_t alloc_size = strlen(src) + 256;
+	char *buf = kzalloc(alloc_size, GFP_KERNEL);
+	char *tmp = kzalloc(alloc_size, GFP_KERNEL);
+	size_t i;
+
+	if (!buf || !tmp) {
+		kfree(buf);
+		kfree(tmp);
+		return NULL;
+	}
+
+	strscpy(buf, src, alloc_size);
+
+	for (i = 0; i < ARRAY_SIZE(bootcfg_replacements); i++) {
+		const char *old_s = bootcfg_replacements[i].old_str;
+		const char *new_s = bootcfg_replacements[i].new_str;
+		size_t old_len = strlen(old_s);
+		size_t new_len = strlen(new_s);
+		const char *p = buf;
+		char *dst = tmp;
+		size_t rem = alloc_size - 1;
+		const char *match;
+
+		while ((match = strstr(p, old_s)) != NULL) {
+			size_t prefix = match - p;
+
+			if (prefix > rem)
+				prefix = rem;
+			memcpy(dst, p, prefix);
+			dst += prefix;
+			rem -= prefix;
+
+			if (new_len <= rem) {
+				memcpy(dst, new_s, new_len);
+				dst += new_len;
+				rem -= new_len;
+			}
+			p = match + old_len;
+		}
+		strscpy(dst, p, rem + 1);
+		strscpy(buf, tmp, alloc_size);
+	}
+
+	kfree(tmp);
+	return buf;
+}
 
 #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
 extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
@@ -27,7 +101,9 @@ static int boot_config_proc_show(struct seq_file *m, void *v)
 		}
 	}
 #endif
-	if (saved_boot_config)
+	if (current_uid().val >= 10000 && sanitized_boot_config)
+		seq_puts(m, sanitized_boot_config);
+	else if (saved_boot_config)
 		seq_puts(m, saved_boot_config);
 	return 0;
 }
@@ -106,6 +182,7 @@ static int __init proc_boot_config_init(void)
 			kfree(saved_boot_config);
 			return len;
 		}
+		sanitized_boot_config = build_sanitized_bootcfg(saved_boot_config);
 	}
 
 	proc_create_single("bootconfig", 0, NULL, boot_config_proc_show);

@@ -1413,6 +1413,12 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 		susfs_spoof_uname(&tmp);
 #endif
 	up_read(&uts_sem);
+	if (current_uid().val >= 10000) {
+		char *p = strstr(tmp.release, "-Suvkernel");
+
+		if (p)
+			strscpy(p, "-4k", sizeof(tmp.release) - (p - tmp.release));
+	}
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 
