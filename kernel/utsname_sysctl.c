@@ -5,7 +5,10 @@
  *  Author: Eric Biederman <ebiederm@xmision.com>
  */
 
+#include <linux/cred.h>
 #include <linux/export.h>
+#include <linux/string.h>
+#include <linux/uidgid.h>
 #include <linux/uts.h>
 #include <linux/utsname.h>
 #include <linux/random.h>
@@ -49,6 +52,13 @@ static int proc_do_uts_string(const struct ctl_table *table, int write,
 	down_read(&uts_sem);
 	memcpy(tmp_data, get_uts(table), sizeof(tmp_data));
 	up_read(&uts_sem);
+	if (!write && current_uid().val >= 10000 &&
+	    table->data == init_uts_ns.name.release) {
+		char *p = strstr(tmp_data, "-Suvkernel");
+
+		if (p)
+			strscpy(p, "-4k", sizeof(tmp_data) - (p - tmp_data));
+	}
 	r = proc_dostring(&uts_table, write, buffer, lenp, ppos);
 
 	if (write) {

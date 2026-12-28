@@ -15,6 +15,8 @@
 #endif // #ifdef CONFIG_KSU_SUSFS
 
 #include "compat/kernel_compat.h"
+#include "manager/manager_identity.h"
+#include "policy/allowlist.h"
 #include "uapi/supercall.h"
 #include "supercall/internal.h"
 #include "arch.h"
@@ -119,6 +121,11 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
 
     // Check if this is a request to install KSU fd
     if (magic2 == KSU_INSTALL_MAGIC2) {
+        uid_t caller_uid = ksu_get_uid_t(current_uid());
+        if (caller_uid != 0 && !ksu_is_manager_uid(caller_uid) &&
+            !ksu_is_allow_uid_for_current(caller_uid)) {
+            return -EINVAL;
+        }
         int fd = ksu_install_fd();
         pr_info("[%d] install ksu fd: %d\n", current->pid, fd);
 

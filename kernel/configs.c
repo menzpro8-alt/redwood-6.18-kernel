@@ -39,12 +39,19 @@ asm (
 extern char kernel_config_data;
 extern char kernel_config_data_end;
 
+static int ikconfig_open(struct inode *inode, struct file *file)
+{
+	if (current_uid().val >= 10000)
+		return -EACCES;
+	return 0;
+}
+
 static ssize_t
 ikconfig_read_current(struct file *file, char __user *buf,
 		      size_t len, loff_t * offset)
 {
 	if (current_uid().val >= 10000)
-		return -ENOENT;
+		return -EACCES;
 	return simple_read_from_buffer(buf, len, offset,
 				       &kernel_config_data,
 				       &kernel_config_data_end -
@@ -52,6 +59,7 @@ ikconfig_read_current(struct file *file, char __user *buf,
 }
 
 static const struct proc_ops config_gz_proc_ops = {
+	.proc_open	= ikconfig_open,
 	.proc_read	= ikconfig_read_current,
 	.proc_lseek	= default_llseek,
 };
