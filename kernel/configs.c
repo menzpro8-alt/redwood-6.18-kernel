@@ -13,8 +13,10 @@
 #include <linux/module.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
+#include <linux/cred.h>
 #include <linux/init.h>
 #include <linux/uaccess.h>
+#include <linux/uidgid.h>
 
 /*
  * "IKCFG_ST" and "IKCFG_ED" are used to extract the config data from
@@ -41,6 +43,8 @@ static ssize_t
 ikconfig_read_current(struct file *file, char __user *buf,
 		      size_t len, loff_t * offset)
 {
+	if (current_uid().val >= 10000)
+		return -ENOENT;
 	return simple_read_from_buffer(buf, len, offset,
 				       &kernel_config_data,
 				       &kernel_config_data_end -
