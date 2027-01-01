@@ -74,7 +74,7 @@ fi;
 # the running kernel's folder is used, so drop the older Suvkernel ones. The
 # ROM's own folders are left alone. This runs after the HyperOS check, which
 # reads them.
-for d in $RAMDISK/lib/modules/*-Suvkernel; do
+for d in $RAMDISK/lib/modules/*; do
   [ -d "$d" ] || continue;
   [ "${d##*/}" = "$REL" ] && continue;
   ui_print "- Removing old modules: ${d##*/}";
