@@ -5193,6 +5193,7 @@ static struct inode *shmem_alloc_inode(struct super_block *sb)
 	info = alloc_inode_sb(sb, shmem_inode_cachep, GFP_KERNEL);
 	if (!info)
 		return NULL;
+	android_init_vendor_data(info, 1);
 	return &info->vfs_inode;
 }
 
@@ -5215,6 +5216,7 @@ static void shmem_init_inode(void *foo)
 {
 	struct shmem_inode_info *info = foo;
 	inode_init_once(&info->vfs_inode);
+	android_init_vendor_data(info, 1);
 }
 
 static void __init shmem_init_inodecache(void)
